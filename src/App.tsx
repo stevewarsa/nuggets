@@ -83,10 +83,14 @@ const AppContent = () => {
     const isLoginPage =
         location.pathname === '/' || location.pathname === '/login';
 
+    // Hide the sync banner in offline practice mode — updates can't go through
+    // while offline, and the offline practice screen has its own sync controls.
+    const isOfflinePractice = location.pathname.startsWith('/practiceOffline/');
+
     return (
         <div className="d-flex flex-column min-vh-100">
             {!isLoginPage && <TopNav/>}
-            {!isLoginPage && showSyncBanner && pendingSyncCount > 0 && (
+            {!isLoginPage && !isOfflinePractice && showSyncBanner && pendingSyncCount > 0 && (
                 <div
                     style={{
                         background: '#ffc107',

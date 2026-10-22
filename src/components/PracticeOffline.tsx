@@ -128,6 +128,21 @@ const PracticeOffline = () => {
         setQueuedCount((prev) => prev + 1);
     };
 
+    const handleSyncLastViewed = async () => {
+        if (isGuestUser) return;
+        try {
+            const result = await offlineCache.syncLastViewedQueue(user);
+            setQueuedCount(result.failed);
+            showToast({
+                message: `Synced ${result.synced} last-viewed update(s)${result.failed > 0 ? `, ${result.failed} failed` : ''}`,
+                variant: result.failed > 0 ? 'warning' : 'success',
+            });
+        } catch (error) {
+            console.error('Error syncing last-viewed:', error);
+            showToast({ message: 'Error syncing last-viewed updates', variant: 'error' });
+        }
+    };
+
     const resetToInitialMode = () => {
         if (mode === BY_PSG_TXT) {
             setShowPassageRef(false);
@@ -274,21 +289,6 @@ const PracticeOffline = () => {
         setShowGoToModal(false);
         setSearchTerm('');
         resetToInitialMode();
-    };
-
-    const handleSyncLastViewed = async () => {
-        if (isGuestUser) return;
-        try {
-            const result = await offlineCache.syncLastViewedQueue(user);
-            setQueuedCount(result.failed);
-            showToast({
-                message: `Synced ${result.synced} last-viewed update(s)${result.failed > 0 ? `, ${result.failed} failed` : ''}`,
-                variant: result.failed > 0 ? 'warning' : 'success',
-            });
-        } catch (error) {
-            console.error('Error syncing last-viewed:', error);
-            showToast({ message: 'Error syncing last-viewed updates', variant: 'error' });
-        }
     };
 
     const filteredPassages = memPsgList.filter((passage) => {
