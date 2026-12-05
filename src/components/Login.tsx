@@ -56,6 +56,13 @@ const Login = () => {
                             dispatch(setUser(savedUser));
                             navigate(from);
 
+                            // Fire-and-forget: update the server's last_active_dt for
+                            // this user, matching what the manual login path does.
+                            // Failure is harmless — the timestamp just doesn't update.
+                            bibleService.nuggetLogin(savedUser).catch((err) => {
+                                console.error('Auto-login activity update failed:', err);
+                            });
+
                             // Fire-and-forget: download the search dictionary in the background
                             // if it's not already in IndexedDB. This mirrors the manual login
                             // path so auto-login gets the same head start on the download.
