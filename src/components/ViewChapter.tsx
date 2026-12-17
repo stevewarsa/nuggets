@@ -3,9 +3,10 @@ import { Container, Form, Row, Col, Collapse } from 'react-bootstrap';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {translations, bookAbbrev, getMaxChapterByBook} from '../models/constants';
+import {getSavedTranslation, saveTranslation} from '../models/translation-pref';
 
 const ViewChapter = () => {
-  const [selectedTranslation, setSelectedTranslation] = useState('niv');
+  const [selectedTranslation, setSelectedTranslation] = useState(getSavedTranslation);
   const [selectedBook, setSelectedBook] = useState('genesis');
   const [currentBookMaxChapter, setCurrentBookMaxChapter] = useState(50);
   const [isBookOpen, setIsBookOpen] = useState(true);
@@ -41,7 +42,10 @@ const ViewChapter = () => {
               <Form.Label className="text-white">Translation</Form.Label>
               <Form.Select
                   value={selectedTranslation}
-                  onChange={(e) => setSelectedTranslation(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedTranslation(e.target.value);
+                    saveTranslation(e.target.value);
+                  }}
               >
                 {translations.map((trans) => (
                     <option key={trans.code} value={trans.code}>

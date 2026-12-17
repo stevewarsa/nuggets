@@ -27,6 +27,7 @@ import {
 import SwipeContainer from './SwipeContainer';
 import {useAppSelector} from '../store/hooks';
 import {useBiblePassages} from '../hooks/useBiblePassages';
+import {getSavedTranslation, saveTranslation} from '../models/translation-pref';
 import {faHighlighter, faEraser} from '@fortawesome/free-solid-svg-icons';
 import {faShare} from '@fortawesome/free-solid-svg-icons';
 import {useToast} from '../hooks/useToast';
@@ -36,7 +37,7 @@ const ReadBibleChapter = () => {
     const navigate = useNavigate();
     const [passage, setPassage] = useState<Passage | null>(null);
     const [currentTranslation, setCurrentTranslation] = useState(
-        translation || 'niv'
+        () => translation || getSavedTranslation()
     );
     const [showVerseModal, setShowVerseModal] = useState(false);
     const [addToMemoryMode, setAddToMemoryMode] = useState(false);
@@ -155,6 +156,7 @@ const ReadBibleChapter = () => {
 
     const handleTranslationChange = (newTranslation: string) => {
         setCurrentTranslation(newTranslation);
+        saveTranslation(newTranslation);
         if (passage) {
             setPassage({...passage, verses: [], translationId: newTranslation});
         }

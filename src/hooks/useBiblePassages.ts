@@ -6,6 +6,7 @@ import {useAppSelector} from '../store/hooks';
 import {useTopics} from "./useTopics.ts";
 import {useNavigate} from 'react-router-dom';
 import {bookAbbrev, booksByNum} from '../models/constants';
+import {getSavedTranslation, saveTranslation} from '../models/translation-pref';
 
 // Hook for the BROWSE BIBLE flow. Manages Nugget data (non-memory passages).
 // Uses Nugget[] throughout — distinct from the MEMORY PASSAGES flow which uses Passage[].
@@ -16,7 +17,7 @@ export const useBiblePassages = () => {
     const [passages, setPassages] = useState<Nugget[]>([]);
     const [currentPassage, setCurrentPassage] = useState<Nugget | null>(null);
     const [currentIndex, setCurrentIndex] = useState<number>(0);
-    const [translation, setTranslation] = useState<string>('niv');
+    const [translation, setTranslation] = useState<string>(getSavedTranslation);
     const [showFilterModal, setShowFilterModal] = useState(false);
     const [showManageTopicsModal, setShowManageTopicsModal] = useState(false);
     const [selectedTopicIds, setSelectedTopicIds] = useState<number[]>([]);
@@ -158,6 +159,7 @@ export const useBiblePassages = () => {
 
     const handleTranslationChange = (newTranslation: string) => {
         setTranslation(newTranslation);
+        saveTranslation(newTranslation);
         if (currentPassage) {
             // Clear verses to force a refresh with new translation
             setCurrentPassage({...currentPassage, verses: []});
