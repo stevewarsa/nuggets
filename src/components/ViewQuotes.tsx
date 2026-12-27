@@ -34,10 +34,13 @@ import {
     faChevronDown,
     faChevronRight,
     faShare,
+    faUsers,
+    faArrowLeft,
 } from '@fortawesome/free-solid-svg-icons';
 import {useNavigate, useParams} from 'react-router-dom';
 import {useToast} from '../hooks/useToast';
 import {useTopics} from '../hooks/useTopics';
+import {User} from '../models/user';
 
 // Local storage keys for recently used topics
 const RECENT_MANAGE_TOPICS_KEY = 'recentManageTopics';
@@ -69,9 +72,16 @@ const ViewQuotes = () => {
     const [showCreateTopicSection, setShowCreateTopicSection] = useState(false);
     const [recentManageTopics, setRecentManageTopics] = useState<number[]>([]);
     const [recentFilterTopics, setRecentFilterTopics] = useState<number[]>([]);
+    const [viewingUserId, setViewingUserId] = useState<string | null>(null);
+    const [showViewOtherModal, setShowViewOtherModal] = useState(false);
+    const [otherUsers, setOtherUsers] = useState<User[]>([]);
+    const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+    const [selectedOtherUser, setSelectedOtherUser] = useState('');
+    const [isAddingToMyQuotes, setIsAddingToMyQuotes] = useState(false);
     const {showToast, toastProps, toastMessage} = useToast();
 
     const user = useAppSelector((state) => state.user.currentUser);
+    const quoteOwner = viewingUserId ?? user;
     const {
         topics,
         loading: topicsLoading,
@@ -289,6 +299,124 @@ const ViewQuotes = () => {
         }
     };
 
+    const handleOpenViewOtherModal = async () => {
+        setShowViewOtherModal(true);
+        setSelectedOtherUser('');
+        setIsLoadingUsers(true);
+        try {
+            const users = await bibleService.getAllUsers();
+            setOtherUsers(users.filter((u) => u.userName !== user));
+        } catch (error) {
+            console.error('Error fetching users:', error);
+            showToast({message: 'Failed to load user list', variant: 'error'});
+        } finally {
+            setIsLoadingUsers(false);
+        }
+    };
+
+    const handleViewOtherUserQuotes = async () => {
+        if (!selectedOtherUser) return;
+
+        setIsLoading(true);
+        try {
+            const quoteList = await bibleService.getQuoteList(selectedOtherUser);
+            if (!quoteList.length) {
+                showToast({
+                    message: `${selectedOtherUser} has no quotes`,
+                    variant: 'warning',
+                });
+                return;
+            }
+
+            shuffleArray(quoteList);
+            setViewingUserId(selectedOtherUser);
+            setAllQuotes(quoteList);
+            setQuotes(quoteList);
+            setSelectedTopicIds([]);
+            setCurrentIndex(0);
+
+            const quoteText = await bibleService.getQuoteText(
+                selectedOtherUser,
+                quoteList[0].quoteId
+            );
+            setShowViewOtherModal(false);
+            setCurrentQuote({
+                ...quoteList[0],
+                quoteTx: quoteText,
+            });
+            window.scrollTo(0, 0);
+        } catch (error) {
+            console.error('Error fetching other user quotes:', error);
+            showToast({message: 'Failed to load quotes for that user', variant: 'error'});
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleBackToMyQuotes = async () => {
+        setViewingUserId(null);
+        setIsLoading(true);
+        try {
+            const quoteList = await bibleService.getQuoteList(user);
+            shuffleArray(quoteList);
+            setAllQuotes(quoteList);
+            setQuotes(quoteList);
+            setSelectedTopicIds([]);
+            setCurrentIndex(0);
+
+            if (quoteList.length > 0) {
+                const quoteText = await bibleService.getQuoteText(
+                    user,
+                    quoteList[0].quoteId
+                );
+                setCurrentQuote({
+                    ...quoteList[0],
+                    quoteTx: quoteText,
+                });
+            } else {
+                setCurrentQuote(null);
+            }
+            window.scrollTo(0, 0);
+        } catch (error) {
+            console.error('Error reloading own quotes:', error);
+            showToast({message: 'Failed to reload your quotes', variant: 'error'});
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleAddCurrentQuoteToMine = async () => {
+        if (!currentQuote?.quoteTx) return;
+
+        setIsAddingToMyQuotes(true);
+        try {
+            const prompt =
+                currentQuote.quoteTx.substring(0, 10) + '...';
+            const result = await bibleService.addQuote(
+                user,
+                currentQuote.quoteTx,
+                prompt
+            );
+
+            if (result && result.quoteId > 1) {
+                showToast({
+                    message: 'Quote added to your quotes!',
+                    variant: 'success',
+                });
+            } else {
+                showToast({
+                    message: 'Failed to add quote to your list',
+                    variant: 'error',
+                });
+            }
+        } catch (error) {
+            console.error('Error adding quote to my list:', error);
+            showToast({message: 'Error adding quote to your list', variant: 'error'});
+        } finally {
+            setIsAddingToMyQuotes(false);
+        }
+    };
+
     const scrollToTop = () => {
         window.scrollTo({
             top: 0,
@@ -485,7 +613,7 @@ const ViewQuotes = () => {
 
         try {
             const quoteText = await bibleService.getQuoteText(
-                user,
+                quoteOwner,
                 quotes[toIndex].quoteId
             );
             setCurrentQuote({
@@ -588,7 +716,7 @@ const ViewQuotes = () => {
     const loadQuoteText = async (quote: Quote) => {
         setIsLoading(true);
         try {
-            const quoteText = await bibleService.getQuoteText(user, quote.quoteId);
+            const quoteText = await bibleService.getQuoteText(quoteOwner, quote.quoteId);
             setCurrentQuote({
                 ...quote,
                 quoteTx: quoteText,
@@ -834,19 +962,57 @@ const ViewQuotes = () => {
     // Create additional menus for the toolbar
     const additionalMenus = [
         {
-            itemLabel: 'Edit Quote...',
-            icon: faPencilAlt,
+            itemLabel: viewingUserId
+                ? `Viewing ${viewingUserId}'s quotes — switch user...`
+                : 'View Quotes from Another User...',
+            icon: faUsers,
             callbackFunction: () => {
-                setShowEditQuoteModal(true);
+                handleOpenViewOtherModal();
             },
         },
-        {
-            itemLabel: 'Manage Topics...',
-            icon: faTags,
-            callbackFunction: () => {
-                setShowAddTopicModal(true);
+    ];
+
+    if (viewingUserId) {
+        additionalMenus.push(
+            {
+                itemLabel: isAddingToMyQuotes
+                    ? 'Adding...'
+                    : 'Add This Quote to My Quotes',
+                icon: faPlus,
+                callbackFunction: () => {
+                    handleAddCurrentQuoteToMine();
+                },
             },
-        },
+            {
+                itemLabel: 'Back to My Quotes',
+                icon: faArrowLeft,
+                callbackFunction: () => {
+                    handleBackToMyQuotes();
+                },
+            }
+        );
+    }
+
+    if (!viewingUserId) {
+        additionalMenus.push(
+            {
+                itemLabel: 'Edit Quote...',
+                icon: faPencilAlt,
+                callbackFunction: () => {
+                    setShowEditQuoteModal(true);
+                },
+            },
+            {
+                itemLabel: 'Manage Topics...',
+                icon: faTags,
+                callbackFunction: () => {
+                    setShowAddTopicModal(true);
+                },
+            },
+        );
+    }
+
+    additionalMenus.push(
         {
             itemLabel: 'Filter by Topic...',
             icon: faFilter,
@@ -861,7 +1027,7 @@ const ViewQuotes = () => {
                 navigate('/searchQuotes');
             },
         },
-    ];
+    );
 
     // Conditionally add Clear Filter menu item when filters are active
     if (selectedTopicIds.length > 0) {
@@ -907,7 +1073,7 @@ const ViewQuotes = () => {
         }
     };
 
-    if (currentQuote) {
+    if (currentQuote && !viewingUserId) {
         // Add share public link menu
         additionalMenus.push({
             itemLabel: 'Share Public Link',
@@ -923,6 +1089,11 @@ const ViewQuotes = () => {
         >
             <div className="d-flex justify-content-between align-items-center mb-3 px-3">
                 <div className="text-white">
+                    {viewingUserId && (
+                        <Badge bg="info" className="me-2 p-2">
+                            Viewing quotes from {viewingUserId}
+                        </Badge>
+                    )}
                     {searchState.hasSearchResults && (
                         <span className="me-2">
               Search Results for "{searchState.searchTerm}" ({quotes.length}{' '}
@@ -1615,6 +1786,63 @@ const ViewQuotes = () => {
                         ) : (
                             'Save Topics'
                         )}
+                    </Button>
+                </Modal.Footer>
+            </Modal>
+
+            {/* View Another User's Quotes Modal */}
+            <Modal
+                show={showViewOtherModal}
+                onHide={() => setShowViewOtherModal(false)}
+                centered
+            >
+                <Modal.Header closeButton className="bg-dark text-white">
+                    <Modal.Title>View quotes from another user</Modal.Title>
+                </Modal.Header>
+                <Modal.Body className="bg-dark text-white">
+                    {isLoadingUsers ? (
+                        <div className="text-center p-4">
+                            <Spinner animation="border" role="status" className="me-2"/>
+                            <span>Loading users...</span>
+                        </div>
+                    ) : otherUsers.length === 0 ? (
+                        <p className="mb-0">There are no other users.</p>
+                    ) : (
+                        <>
+                            <p className="mb-3">
+                                Select a user to view their quotes. You can then add any of
+                                their quotes to your own list.
+                            </p>
+                            <Form.Group>
+                                <Form.Label>User</Form.Label>
+                                <Form.Select
+                                    value={selectedOtherUser}
+                                    onChange={(e) => setSelectedOtherUser(e.target.value)}
+                                >
+                                    <option value="">Select a user...</option>
+                                    {otherUsers.map((u) => (
+                                        <option key={u.userName} value={u.userName}>
+                                            {u.userName}
+                                        </option>
+                                    ))}
+                                </Form.Select>
+                            </Form.Group>
+                        </>
+                    )}
+                </Modal.Body>
+                <Modal.Footer className="bg-dark text-white">
+                    <Button
+                        variant="secondary"
+                        onClick={() => setShowViewOtherModal(false)}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="primary"
+                        onClick={handleViewOtherUserQuotes}
+                        disabled={!selectedOtherUser || isLoading}
+                    >
+                        View Quotes
                     </Button>
                 </Modal.Footer>
             </Modal>
