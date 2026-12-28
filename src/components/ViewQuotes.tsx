@@ -940,7 +940,25 @@ const ViewQuotes = () => {
     if (!currentQuote) {
         return (
             <Container className="p-4">
-                <div className="text-white text-center">
+                <Toolbar
+                    currentIndex={0}
+                    totalCount={0}
+                    clickFunction={() => {}}
+                    translation=""
+                    onTranslationChange={() => {}}
+                    currentPassage={null}
+                    getUnformattedText={() => ''}
+                    additionalMenus={[
+                        {
+                            itemLabel: 'View Quotes from Another User...',
+                            icon: faUsers,
+                            callbackFunction: () => {
+                                handleOpenViewOtherModal();
+                            },
+                        },
+                    ]}
+                />
+                <div className="text-white text-center mt-4">
                     {quotes.length === 0 && selectedTopicIds.length > 0 ? (
                         <>
                             <p>No quotes found with the selected topics.</p>
@@ -951,7 +969,67 @@ const ViewQuotes = () => {
                     ) : (
                         <p>No quotes available</p>
                     )}
+                    <p className="text-white-50 mt-3">
+                        You can view quotes from another user via the menu above.
+                    </p>
                 </div>
+
+                {/* View Another User's Quotes Modal (also shown in empty state) */}
+                <Modal
+                    show={showViewOtherModal}
+                    onHide={() => setShowViewOtherModal(false)}
+                    centered
+                >
+                    <Modal.Header closeButton className="bg-dark text-white">
+                        <Modal.Title>View quotes from another user</Modal.Title>
+                    </Modal.Header>
+                    <Modal.Body className="bg-dark text-white">
+                        {isLoadingUsers ? (
+                            <div className="text-center p-4">
+                                <Spinner animation="border" role="status" className="me-2"/>
+                                <span>Loading users...</span>
+                            </div>
+                        ) : otherUsers.length === 0 ? (
+                            <p className="mb-0">There are no other users.</p>
+                        ) : (
+                            <>
+                                <p className="mb-3">
+                                    Select a user to view their quotes. You can then add any of
+                                    their quotes to your own list.
+                                </p>
+                                <Form.Group>
+                                    <Form.Label>User</Form.Label>
+                                    <Form.Select
+                                        value={selectedOtherUser}
+                                        onChange={(e) => setSelectedOtherUser(e.target.value)}
+                                    >
+                                        <option value="">Select a user...</option>
+                                        {otherUsers.map((u) => (
+                                            <option key={u.userName} value={u.userName}>
+                                                {u.userName}
+                                            </option>
+                                        ))}
+                                    </Form.Select>
+                                </Form.Group>
+                            </>
+                        )}
+                    </Modal.Body>
+                    <Modal.Footer className="bg-dark text-white">
+                        <Button
+                            variant="secondary"
+                            onClick={() => setShowViewOtherModal(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleViewOtherUserQuotes}
+                            disabled={!selectedOtherUser || isLoading}
+                        >
+                            View Quotes
+                        </Button>
+                    </Modal.Footer>
+                </Modal>
             </Container>
         );
     }
