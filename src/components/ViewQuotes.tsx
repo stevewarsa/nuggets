@@ -36,7 +36,9 @@ import {
     faShare,
     faUsers,
     faArrowLeft,
+    faLanguage,
 } from '@fortawesome/free-solid-svg-icons';
+import {modernizeEnglish} from '../models/modernize-english';
 import {useNavigate, useParams} from 'react-router-dom';
 import {useToast} from '../hooks/useToast';
 import {useTopics} from '../hooks/useTopics';
@@ -78,6 +80,8 @@ const ViewQuotes = () => {
     const [isLoadingUsers, setIsLoadingUsers] = useState(false);
     const [selectedOtherUser, setSelectedOtherUser] = useState('');
     const [isAddingToMyQuotes, setIsAddingToMyQuotes] = useState(false);
+    const [showModernizeModal, setShowModernizeModal] = useState(false);
+    const [modernizedText, setModernizedText] = useState('');
     const {showToast, toastProps, toastMessage} = useToast();
 
     const user = useAppSelector((state) => state.user.currentUser);
@@ -415,6 +419,20 @@ const ViewQuotes = () => {
         } finally {
             setIsAddingToMyQuotes(false);
         }
+    };
+
+    const handleCopyModernized = async () => {
+        try {
+            await navigator.clipboard.writeText(modernizedText);
+            showToast({
+                message: 'Modernized quote copied to clipboard!',
+                variant: 'success',
+            });
+        } catch (e) {
+            console.error('Failed to copy modernized text:', e);
+            showToast({message: 'Failed to copy modernized text', variant: 'error'});
+        }
+        setShowModernizeModal(false);
     };
 
     const scrollToTop = () => {
@@ -1091,6 +1109,16 @@ const ViewQuotes = () => {
     }
 
     additionalMenus.push(
+        {
+            itemLabel: 'Modernize English...',
+            icon: faLanguage,
+            callbackFunction: () => {
+                if (currentQuote?.quoteTx) {
+                    setModernizedText(modernizeEnglish(currentQuote.quoteTx));
+                    setShowModernizeModal(true);
+                }
+            },
+        },
         {
             itemLabel: 'Filter by Topic...',
             icon: faFilter,
@@ -1921,6 +1949,46 @@ const ViewQuotes = () => {
                         disabled={!selectedOtherUser || isLoading}
                     >
                         View Quotes
+                    </Button>
+                </Modal.Footer>
+            </Modal>
+
+            {/* Modernize English Modal */}
+            <Modal
+                show={showModernizeModal}
+                onHide={() => setShowModernizeModal(false)}
+                centered
+                size="lg"
+            >
+                <Modal.Header closeButton className="bg-dark text-white">
+                    <Modal.Title>Modernize English</Modal.Title>
+                </Modal.Header>
+                <Modal.Body className="bg-dark text-white">
+                    <p className="text-white-50 mb-2">
+                        Archaic words have been converted to modern English. Edit below if
+                        needed, then copy the result.
+                    </p>
+                    <Form.Control
+                        as="textarea"
+                        value={modernizedText}
+                        onChange={(e) => setModernizedText(e.target.value)}
+                        className="bg-dark text-white quote-text"
+                        style={{
+                            minHeight: '40vh',
+                            whiteSpace: 'pre-line',
+                            fontSize: '1.71rem',
+                        }}
+                    />
+                </Modal.Body>
+                <Modal.Footer className="bg-dark text-white">
+                    <Button
+                        variant="secondary"
+                        onClick={() => setShowModernizeModal(false)}
+                    >
+                        Cancel
+                    </Button>
+                    <Button variant="primary" onClick={handleCopyModernized}>
+                        Copy
                     </Button>
                 </Modal.Footer>
             </Modal>
